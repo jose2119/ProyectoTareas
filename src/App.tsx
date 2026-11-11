@@ -4,9 +4,13 @@ import { Sidebar } from './components/common/Sidebar';
 import { Header } from './components/common/Header';
 import { BottomNav } from './components/common/BottomNav';
 import { TodayView } from './components/views/TodayView';
+import { TasksView } from './components/views/TasksView';
 import { ProjectsView } from './components/views/ProjectsView';
-import { NewTaskView } from './components/views/NewTaskView';
+import { FocusView } from './components/views/FocusView';
 import { PerformanceView } from './components/views/PerformanceView';
+import { AchievementsView } from './components/views/AchievementsView';
+import { ProfileView } from './components/views/ProfileView';
+import { NewTaskView } from './components/views/NewTaskView';
 import { AuthModal } from './components/auth/AuthModal';
 import { TagsModal } from './components/modals/TagsModal';
 
@@ -46,8 +50,12 @@ const MainLayout: React.FC = () => {
         {/* Dynamic View Viewport */}
         <main className="flex-1 overflow-y-auto pb-20 md:pb-8">
           {activeTab === 'hoy' && <TodayView />}
+          {activeTab === 'tareas' && <TasksView />}
           {activeTab === 'proyectos' && <ProjectsView />}
+          {activeTab === 'enfoque' && <FocusView />}
           {activeTab === 'rendimiento' && <PerformanceView />}
+          {activeTab === 'logros' && <AchievementsView />}
+          {activeTab === 'perfil' && <ProfileView />}
         </main>
 
         {/* Mobile-only Bottom Navigation Bar */}

@@ -36,6 +36,7 @@ export const ENDPOINTS = {
   PROYECTOS: {
     BASE: '/proyectos',
     BY_ID: (id: string | number) => `/proyectos/${id}`,
+    MIEMBROS: (id: string | number) => `/proyectos/${id}/miembros`,
   },
 
   // Categorías
@@ -48,6 +49,13 @@ export const ENDPOINTS = {
   ETIQUETAS: {
     BASE: '/etiquetas',
     BY_ID: (id: string | number) => `/etiquetas/${id}`,
+  },
+
+  // Sesiones de Enfoque (Pomodoro)
+  SESIONES: {
+    BASE: '/sesiones',
+    RESUMEN: '/sesiones/resumen',
+    BY_ID: (id: string | number) => `/sesiones/${id}`,
   },
 
   // Rendimiento
@@ -64,5 +72,13 @@ export const ENDPOINTS = {
   LOGROS: {
     BASE: '/logros',
     MIS_LOGROS: '/logros/mis-logros',
+    MARCAR_VISTO: '/logros/mis-logros/marcar-visto',
+  },
+
+  // Usuarios y Perfil
+  USUARIOS: {
+    BASE: '/usuarios',
+    BY_ID: (id: string | number) => `/usuarios/${id}`,
+    PASSWORD: (id: string | number) => `/usuarios/${id}/password`,
   },
 } as const;

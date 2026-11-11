@@ -7,7 +7,7 @@ import { authService, RegisterData } from '../services/authService';
 import { catalogService } from '../services/catalogService';
 import { initialMetrics, initialTasks, initialProjects } from '../data/mockData';
 
-export type NavTab = 'hoy' | 'proyectos' | 'rendimiento';
+export type NavTab = 'hoy' | 'tareas' | 'proyectos' | 'enfoque' | 'rendimiento' | 'logros' | 'perfil';
 
 interface AppContextType {
   user: User | null;

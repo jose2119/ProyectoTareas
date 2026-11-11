@@ -16,22 +16,41 @@ export const TodayView: React.FC = () => {
     streak,
     showToast,
   } = useApp();
-  const [selectedDay, setSelectedDay] = useState<number>(24);
+  
+  // Días dinámicos de la semana actual
+  const now = new Date();
+  const currentDayNum = now.getDate();
+  const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const fullDayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  
+  const dayOfWeek = now.getDay();
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + mondayOffset);
+
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return {
+      day: dayNames[d.getDay()],
+      num: d.getDate(),
+      full: fullDayNames[d.getDay()],
+      isToday: d.toDateString() === now.toDateString(),
+    };
+  });
+
+  const rawFormattedToday = now.toLocaleDateString('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  const formattedToday = rawFormattedToday.charAt(0).toUpperCase() + rawFormattedToday.slice(1);
+
+  const [selectedDay, setSelectedDay] = useState<number>(currentDayNum);
   const [activeFilter, setActiveFilter] = useState<string>('Todas');
   const [isCompletedOpen, setIsCompletedOpen] = useState<boolean>(true);
   const [quickTitle, setQuickTitle] = useState<string>('');
   const [activeMenuTaskId, setActiveMenuTaskId] = useState<string | null>(null);
-
-  // Días de la semana para el selector
-  const weekDays = [
-    { day: 'Lun', num: 23, full: 'Lunes' },
-    { day: 'Mar', num: 24, full: 'Martes' },
-    { day: 'Mié', num: 25, full: 'Miércoles' },
-    { day: 'Jue', num: 26, full: 'Jueves' },
-    { day: 'Vie', num: 27, full: 'Viernes' },
-    { day: 'Sáb', num: 28, full: 'Sábado' },
-    { day: 'Dom', num: 29, full: 'Domingo' },
-  ];
 
   const filterOptions = [
     { id: 'Todas', label: `Todas (${tasks.length})` },
@@ -65,11 +84,13 @@ export const TodayView: React.FC = () => {
     e.preventDefault();
     if (!quickTitle.trim()) return;
 
+    const todayStr = `Hoy, ${now.getDate()} ${now.toLocaleDateString('es-ES', { month: 'short' })}`;
+
     await addTask({
       title: quickTitle.trim(),
       category: 'Trabajo',
       priority: 'Media',
-      dueDate: 'Hoy, 24 Oct',
+      dueDate: todayStr,
       dueTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       completed: false,
       subtasks: []
@@ -85,7 +106,7 @@ export const TodayView: React.FC = () => {
         <div>
           <div className="flex items-center gap-3">
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              Hola, {user ? user.nombre_completo.split(' ')[0] : 'Camila'} <span className="inline-block hover:rotate-12 transition-transform cursor-default">👋</span>
+              Hola, {user ? user.nombre_completo.split(' ')[0] : 'Usuario'} <span className="inline-block hover:rotate-12 transition-transform cursor-default">👋</span>
             </h2>
             <div className="flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-200/70 rounded-full text-amber-700 text-xs font-bold">
               <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
@@ -94,7 +115,7 @@ export const TodayView: React.FC = () => {
           </div>
           <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1 flex items-center gap-1.5">
             <CalendarIcon className="w-4 h-4 text-slate-400" />
-            <span>Martes, 24 de Octubre · Tienes {pendingTasks.length} tareas pendientes para hoy</span>
+            <span>{formattedToday} · Tienes {pendingTasks.length} tareas pendientes para hoy</span>
           </p>
         </div>
 
