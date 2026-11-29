@@ -85,8 +85,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       setLoading(true);
       if (!authService.isAuthenticated()) {
-        setTasks(initialTasks);
-        setProjects(initialProjects);
+        setTasks([]);
+        setProjects([]);
         setMetrics(initialMetrics);
         return;
       }
@@ -103,8 +103,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         taskService.getUserStreak(),
       ]);
 
-      setTasks(loadedTasks.length > 0 ? loadedTasks : initialTasks);
-      setProjects(loadedProjects.length > 0 ? loadedProjects : initialProjects);
+      setTasks(loadedTasks);
+      setProjects(loadedProjects);
       setMetrics(loadedMetrics);
       setCategories(loadedCats);
       setTags(loadedTags);

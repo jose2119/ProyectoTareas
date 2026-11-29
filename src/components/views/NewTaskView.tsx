@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Briefcase, Palette, CreditCard, User, Calendar, Clock, Plus, X, Bell, Paperclip, ChevronRight, Check } from 'lucide-react';
+import { Briefcase, Palette, CreditCard, User, Calendar, Clock, Plus, X, Bell, Check } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PriorityLevel, Subtask } from '../../types';
 
@@ -8,33 +8,29 @@ interface NewTaskViewProps {
 }
 
 export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
-  const { addTask, updateTask, editingTask, setEditingTask, setIsNewTaskModalOpen, setActiveTab, categories: appCategories } = useApp();
+  const { addTask, updateTask, editingTask, setEditingTask, setIsNewTaskModalOpen, setActiveTab, categories: appCategories, projects } = useApp();
 
-  const [title, setTitle] = useState(editingTask ? editingTask.title : 'Preparar presentación para inversores');
-  const [description, setDescription] = useState(
-    editingTask
-      ? (editingTask.description || '')
-      : 'Enfocarse en el crecimiento MoM del último trimestre, métricas de retención de cohortes y la proyección del runway.'
-  );
+  const todayISO = new Date().toLocaleDateString('en-CA');
+  const [title, setTitle] = useState(editingTask ? editingTask.title : '');
+  const [description, setDescription] = useState(editingTask ? (editingTask.description || '') : '');
   const [category, setCategory] = useState(
-    editingTask ? editingTask.category : (appCategories[0]?.nombre || 'Trabajo')
+    editingTask ? editingTask.category : (appCategories[0]?.nombre || 'General')
   );
   const [categoriaId, setCategoriaId] = useState<number | undefined>(
     editingTask?.categoria_id ?? appCategories[0]?.categoria_id
   );
-  const [priority, setPriority] = useState<PriorityLevel>(editingTask ? editingTask.priority : 'Alta');
-  const [date, setDate] = useState(editingTask ? editingTask.dueDate : 'Hoy, 24 Oct');
-  const [time, setTime] = useState(editingTask ? editingTask.dueTime : '03:30 PM');
-  const [reminderActive, setReminderActive] = useState(editingTask ? !!editingTask.reminderActive : true);
+  const [projectId, setProjectId] = useState<string>(editingTask?.projectId || '');
+  const [priority, setPriority] = useState<PriorityLevel>(editingTask ? editingTask.priority : 'Media');
+  const [date, setDate] = useState(
+    editingTask?.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(editingTask.dueDate) ? editingTask.dueDate : todayISO
+  );
+  const [time, setTime] = useState(
+    editingTask?.dueTime && /^\d{2}:\d{2}/.test(editingTask.dueTime) ? editingTask.dueTime.slice(0, 5) : '12:00'
+  );
+  const [reminderActive, setReminderActive] = useState(editingTask ? !!editingTask.reminderActive : false);
 
   const [subtasks, setSubtasks] = useState<Subtask[]>(
-    editingTask?.subtasks && editingTask.subtasks.length > 0
-      ? editingTask.subtasks
-      : [
-          { id: '1', title: 'Revisar datos de métricas clave', completed: true },
-          { id: '2', title: 'Diseñar diapositiva de roadmap', completed: true },
-          { id: '3', title: 'Exportar en PDF de alta resolución', completed: false }
-        ]
+    editingTask?.subtasks && editingTask.subtasks.length > 0 ? editingTask.subtasks : []
   );
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [isAddingSubtask, setIsAddingSubtask] = useState(false);
@@ -99,6 +95,7 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
         description: description.trim(),
         category,
         categoria_id: categoriaId,
+        projectId: projectId || undefined,
         priority,
         dueDate: date,
         dueTime: time,
@@ -112,6 +109,7 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
         description: description.trim(),
         category,
         categoria_id: categoriaId,
+        projectId: projectId || undefined,
         priority,
         dueDate: date,
         dueTime: time,
@@ -185,8 +183,8 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
               {/* Categoría / Proyecto */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700">Categoría / Proyecto</label>
-                  <span className="text-[11px] font-medium text-indigo-600">4 disponibles</span>
+                  <label className="text-xs font-bold text-slate-700">Categoría</label>
+                  <span className="text-[11px] font-medium text-indigo-600">{displayCategories.length} disponibles</span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -323,7 +321,7 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
                     <div className="min-w-0">
                       <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">FECHA</span>
                       <input
-                        type="text"
+                        type="date"
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
                         className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none w-full"
@@ -338,7 +336,7 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
                     <div className="min-w-0">
                       <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">HORA</span>
                       <input
-                        type="text"
+                        type="time"
                         value={time}
                         onChange={(e) => setTime(e.target.value)}
                         className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none w-full"
@@ -399,21 +397,24 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
                 </label>
               </div>
 
-              {/* Archivos adjuntos */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between cursor-pointer hover:bg-slate-100/70 transition-colors">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-white text-indigo-600 flex items-center justify-center shadow-xs shrink-0">
-                    <Paperclip className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
-                      ARCHIVOS ADJUNTOS
-                    </span>
-                    <p className="text-xs font-bold text-slate-800 truncate">Pitch_Deck_Draft_v2.key (14.2 MB)</p>
-                  </div>
+              {/* Proyecto Asociado (opcional) */}
+              {projects.length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700">Proyecto (Opcional)</label>
+                  <select
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">Sin proyecto asignado</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-              </div>
+              )}
             </div>
           </div>
         </div>
