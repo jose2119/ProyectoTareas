@@ -27,6 +27,22 @@ const MainLayout: React.FC = () => {
   } = useApp();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
+  if (isAuthModalOpen) {
+    return (
+      <div className="min-h-screen bg-slate-100 text-slate-800 flex items-center justify-center">
+        {toastMessage && (
+          <div className="fixed top-5 right-5 z-50 animate-in slide-in-from-top-4 duration-300">
+            <div className="bg-slate-900/95 backdrop-blur-md text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-xl shadow-slate-900/20 flex items-center gap-2 border border-slate-700">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>{toastMessage}</span>
+            </div>
+          </div>
+        )}
+        <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50/60 text-slate-800 flex selection:bg-indigo-500 selection:text-white">
       {/* Toast Notification */}
