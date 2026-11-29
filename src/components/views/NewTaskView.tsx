@@ -8,13 +8,13 @@ interface NewTaskViewProps {
 }
 
 export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
-  const { addTask, updateTask, editingTask, setEditingTask, setIsNewTaskModalOpen, setActiveTab, categories: appCategories, projects } = useApp();
+  const { addTask, updateTask, editingTask, setEditingTask, setIsNewTaskModalOpen, setActiveTab, categories: appCategories, projects, createCategory } = useApp();
 
   const todayISO = new Date().toLocaleDateString('en-CA');
   const [title, setTitle] = useState(editingTask ? editingTask.title : '');
   const [description, setDescription] = useState(editingTask ? (editingTask.description || '') : '');
   const [category, setCategory] = useState(
-    editingTask ? editingTask.category : (appCategories[0]?.nombre || 'General')
+    editingTask ? editingTask.category : (appCategories[0]?.nombre || '')
   );
   const [categoriaId, setCategoriaId] = useState<number | undefined>(
     editingTask?.categoria_id ?? appCategories[0]?.categoria_id
@@ -35,19 +35,36 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [isAddingSubtask, setIsAddingSubtask] = useState(false);
 
-  const displayCategories = appCategories.length > 0
-    ? appCategories.map(c => ({
-        id: c.nombre,
-        categoria_id: c.categoria_id,
-        label: c.nombre,
-        icon: c.nombre === 'Trabajo' ? Briefcase : c.nombre === 'UX Design' ? Palette : c.nombre === 'Finanzas' ? CreditCard : User,
-      }))
-    : [
-        { id: 'Trabajo', categoria_id: 1, label: 'Trabajo', icon: Briefcase },
-        { id: 'UX Design', categoria_id: 2, label: 'UX Design', icon: Palette },
-        { id: 'Finanzas', categoria_id: 3, label: 'Finanzas', icon: CreditCard },
-        { id: 'Personal', categoria_id: 4, label: 'Personal', icon: User },
-      ];
+  // Creación rápida de categoría inline
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [isSavingCat, setIsSavingCat] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const displayCategories = appCategories.map(c => ({
+    id: c.nombre,
+    categoria_id: c.categoria_id,
+    label: c.nombre,
+    color: c.color || '#6366f1',
+    icon: c.nombre === 'Trabajo' ? Briefcase : c.nombre === 'UX Design' || c.nombre === 'Estudio' ? Palette : c.nombre === 'Finanzas' ? CreditCard : User,
+  }));
+
+  const handleCreateCategoryInline = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim() || isSavingCat) return;
+    setIsSavingCat(true);
+    try {
+      const created = await createCategory(newCatName.trim(), '#6366f1');
+      setCategory(created.nombre);
+      setCategoriaId(created.categoria_id);
+      setNewCatName('');
+      setIsAddingCategory(false);
+    } catch {
+      // Ignorar
+    } finally {
+      setIsSavingCat(false);
+    }
+  };
 
   const handleClose = () => {
     setEditingTask(null);
@@ -87,43 +104,63 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
   const subtasksProgress = subtasks.length > 0 ? (completedSubtasksCount / subtasks.length) * 100 : 0;
 
   const handleSave = async () => {
-    if (!title.trim()) return;
+    if (!title.trim() || isSaving) return;
 
-    if (editingTask) {
-      await updateTask(editingTask.id, {
-        title: title.trim(),
-        description: description.trim(),
-        category,
-        categoria_id: categoriaId,
-        projectId: projectId || undefined,
-        priority,
-        dueDate: date,
-        dueTime: time,
-        reminderActive,
-        reminderText: reminderActive ? '15 min antes de la hora fijada' : undefined,
-        subtasks,
-      });
-    } else {
-      await addTask({
-        title: title.trim(),
-        description: description.trim(),
-        category,
-        categoria_id: categoriaId,
-        projectId: projectId || undefined,
-        priority,
-        dueDate: date,
-        dueTime: time,
-        reminderActive,
-        reminderText: reminderActive ? '15 min antes de la hora fijada' : undefined,
-        completed: false,
-        subtasks,
-        attachments: [
-          { name: 'Pitch_Deck_Draft_v2.key', size: '14.2 MB' }
-        ]
-      });
+    setIsSaving(true);
+    try {
+      let finalCatId: number | undefined = undefined;
+      const matchedCat = appCategories.find(
+        c => c.categoria_id === categoriaId || c.nombre.toLowerCase() === category.toLowerCase()
+      );
+      if (matchedCat) {
+        finalCatId = matchedCat.categoria_id;
+      } else if (category && category !== 'General' && category.trim()) {
+        try {
+          const newCat = await createCategory(category.trim(), '#6366f1');
+          finalCatId = newCat.categoria_id;
+        } catch {
+          finalCatId = undefined;
+        }
+      }
+
+      const validProjId =
+        projectId && !isNaN(Number(projectId)) && Number(projectId) > 0 ? projectId : undefined;
+
+      if (editingTask) {
+        await updateTask(editingTask.id, {
+          title: title.trim(),
+          description: description.trim(),
+          category: category || 'General',
+          categoria_id: finalCatId,
+          projectId: validProjId,
+          priority,
+          dueDate: date,
+          dueTime: time,
+          reminderActive,
+          reminderText: reminderActive ? '15 min antes de la hora fijada' : undefined,
+          subtasks,
+        });
+      } else {
+        await addTask({
+          title: title.trim(),
+          description: description.trim(),
+          category: category || 'General',
+          categoria_id: finalCatId,
+          projectId: validProjId,
+          priority,
+          dueDate: date,
+          dueTime: time,
+          reminderActive,
+          reminderText: reminderActive ? '15 min antes de la hora fijada' : undefined,
+          completed: false,
+          subtasks,
+        });
+      }
+
+      handleClose();
+    } finally {
+      setIsSaving(false);
     }
-
-    handleClose();
   };
 
   return (
@@ -138,9 +175,11 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
               </svg>
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 leading-tight">Nueva Tarea</h3>
+              <h3 className="text-base font-extrabold text-slate-900 leading-tight">
+                {editingTask ? 'Editar Tarea' : 'Nueva Tarea'}
+              </h3>
               <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">
-                NUEVA ENTRADA
+                {editingTask ? 'ACTUALIZAR TAREA' : 'NUEVA ENTRADA'}
               </span>
             </div>
           </div>
@@ -180,20 +219,20 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
                 />
               </div>
 
-              {/* Categoría / Proyecto */}
+              {/* Categoría */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-700">Categoría</label>
-                  <span className="text-[11px] font-medium text-indigo-600">{displayCategories.length} disponibles</span>
+                  <span className="text-[11px] font-medium text-indigo-600">{displayCategories.length} en base de datos</span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   {displayCategories.map((cat) => {
                     const Icon = cat.icon;
-                    const isSelected = category === cat.id;
+                    const isSelected = categoriaId === cat.categoria_id || category === cat.id;
                     return (
                       <button
-                        key={cat.id}
+                        key={cat.categoria_id || cat.id}
                         type="button"
                         onClick={() => {
                           setCategory(cat.id);
@@ -201,7 +240,7 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
                         }}
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-indigo-600 text-white shadow-xs'
+                            ? 'bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-400/40'
                             : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
@@ -210,6 +249,43 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
                       </button>
                     );
                   })}
+
+                  {/* Crear categoría nueva inline */}
+                  {isAddingCategory ? (
+                    <form onSubmit={handleCreateCategoryInline} className="flex items-center gap-1.5 animate-in fade-in">
+                      <input
+                        type="text"
+                        autoFocus
+                        value={newCatName}
+                        onChange={(e) => setNewCatName(e.target.value)}
+                        placeholder="Nueva categoría..."
+                        className="text-xs bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSavingCat || !newCatName.trim()}
+                        className="px-2.5 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 disabled:bg-slate-300 cursor-pointer"
+                      >
+                        {isSavingCat ? '...' : 'Crear'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingCategory(false)}
+                        className="px-1.5 py-1 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingCategory(true)}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border border-dashed border-indigo-300 text-indigo-600 hover:bg-indigo-50/60 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Nueva categoría</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -432,10 +508,11 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={handleSave}
-            className="py-2.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-bold shadow-md shadow-indigo-300 transition-all flex items-center gap-1.5 cursor-pointer"
+            disabled={isSaving}
+            className="py-2.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-bold shadow-md shadow-indigo-300 transition-all flex items-center gap-1.5 cursor-pointer disabled:bg-indigo-400 disabled:cursor-not-allowed"
           >
             <Check className="w-4 h-4 stroke-[2.5]" />
-            <span>Guardar Tarea</span>
+            <span>{isSaving ? 'Guardando...' : editingTask ? 'Actualizar Tarea' : 'Guardar Tarea'}</span>
           </button>
         </div>
       </div>

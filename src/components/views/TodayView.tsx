@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Flame, Clock, Video, MoreVertical, ChevronDown, ChevronUp, Check, ArrowUp, Zap, Sparkles, Calendar as CalendarIcon, CheckCircle2 } from 'lucide-react';
+import { Flame, Clock, Video, MoreVertical, ChevronDown, ChevronUp, Check, ArrowUp, Zap, Sparkles, Calendar as CalendarIcon, CheckCircle2, RotateCcw, Edit3, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { CircularProgress } from '../common/CircularProgress';
 
 export const TodayView: React.FC = () => {
   const {
     tasks,
+    categories,
     toggleTaskCompletion,
     addTask,
     deleteTask,
@@ -85,10 +86,12 @@ export const TodayView: React.FC = () => {
     if (!quickTitle.trim()) return;
 
     const todayStr = `Hoy, ${now.getDate()} ${now.toLocaleDateString('es-ES', { month: 'short' })}`;
+    const defaultCat = categories.find(c => c.nombre === 'Trabajo') || categories[0];
 
     await addTask({
       title: quickTitle.trim(),
-      category: 'Trabajo',
+      category: defaultCat?.nombre || 'General',
+      categoria_id: defaultCat?.categoria_id,
       priority: 'Media',
       dueDate: todayStr,
       dueTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -397,8 +400,9 @@ export const TodayView: React.FC = () => {
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <button
-                          onClick={() => toggleTaskCompletion(task.id)}
-                          className="w-5 h-5 rounded-lg bg-emerald-600 text-white flex items-center justify-center cursor-pointer shrink-0"
+                          onClick={() => toggleTaskCompletion(task.id, false)}
+                          className="w-5 h-5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                          title="Cancelar completado (volver a pendiente)"
                           aria-label="Desmarcar tarea"
                         >
                           <Check className="w-3.5 h-3.5 stroke-[3]" />
@@ -413,9 +417,38 @@ export const TodayView: React.FC = () => {
                         </div>
                       </div>
 
-                      <span className="text-emerald-500 shrink-0">
-                        <CheckCircle2 className="w-5 h-5" />
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {/* Botón Reabrir / Cancelar Completado */}
+                        <button
+                          onClick={() => toggleTaskCompletion(task.id, false)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 rounded-xl transition-all cursor-pointer"
+                          title="Cancelar que complete la tarea y volverla a pendiente"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-indigo-500" />
+                          <span className="hidden sm:inline">Reabrir</span>
+                        </button>
+
+                        {/* Botón Editar Tarea */}
+                        <button
+                          onClick={() => {
+                            setEditingTask(task);
+                            setIsNewTaskModalOpen(true);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors cursor-pointer border border-transparent hover:border-indigo-100"
+                          title="Editar esta tarea"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+
+                        {/* Botón Eliminar Tarea */}
+                        <button
+                          onClick={() => deleteTask(task.id)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer border border-transparent hover:border-rose-100"
+                          title="Eliminar tarea"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

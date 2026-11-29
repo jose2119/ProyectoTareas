@@ -38,12 +38,14 @@ interface AppContextType {
   logout: () => void;
   addTask: (task: Omit<Task, 'id'>) => Promise<Task>;
   updateTask: (taskId: string, task: Partial<Task>) => Promise<Task>;
-  toggleTaskCompletion: (taskId: string) => Promise<void>;
+  toggleTaskCompletion: (taskId: string, targetCompleted?: boolean) => Promise<void>;
   toggleSubtaskCompletion: (taskId: string, subtaskId: string) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
   createProject: (project: Omit<Project, 'id'>) => Promise<Project>;
   updateProject: (projectId: string, project: Partial<Project>) => Promise<Project>;
   deleteProject: (projectId: string) => Promise<void>;
+  createCategory: (nombre: string, color?: string, icono?: string) => Promise<Category>;
+  deleteCategory: (id: number | string) => Promise<void>;
   createTag: (nombre: string, color?: string) => Promise<Tag>;
   deleteTag: (id: number | string) => Promise<void>;
   toastMessage: string | null;
@@ -94,7 +96,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const currentUser = await authService.getMe();
       if (currentUser) setUser(currentUser);
 
-      const [loadedTasks, loadedProjects, loadedMetrics, loadedCats, loadedTags, userStreak] = await Promise.all([
+      let [loadedTasks, loadedProjects, loadedMetrics, loadedCats, loadedTags, userStreak] = await Promise.all([
         taskService.getTasks(),
         projectService.getProjects(),
         metricsService.getWeeklyMetrics(),
@@ -102,6 +104,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         catalogService.getTags(),
         taskService.getUserStreak(),
       ]);
+
+      // Si el usuario no tiene categorías creadas en PostgreSQL, registrar las categorías base directamente en la base de datos
+      if (loadedCats.length === 0) {
+        try {
+          const defaultCategories = [
+            { nombre: 'Trabajo', color: '#6366f1', icono: 'briefcase' },
+            { nombre: 'Personal', color: '#10b981', icono: 'user' },
+            { nombre: 'Finanzas', color: '#f59e0b', icono: 'creditCard' },
+            { nombre: 'Estudio', color: '#8b5cf6', icono: 'palette' },
+          ];
+          const seeded = await Promise.all(
+            defaultCategories.map(cat => catalogService.createCategory(cat.nombre, cat.color, cat.icono))
+          );
+          loadedCats = seeded;
+        } catch (e) {
+          console.warn('No se pudieron sembrar categorías por defecto en el backend:', e);
+        }
+      }
 
       setTasks(loadedTasks);
       setProjects(loadedProjects);
@@ -158,11 +178,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return updated;
   };
 
-  const toggleTaskCompletion = async (taskId: string) => {
+  const toggleTaskCompletion = async (taskId: string, targetCompleted?: boolean) => {
+    const currentTask = tasks.find(t => t.id === taskId);
+    const newCompleted = targetCompleted !== undefined ? targetCompleted : (currentTask ? !currentTask.completed : true);
+
     setTasks(prev =>
       prev.map(t => {
         if (t.id === taskId) {
-          const newCompleted = !t.completed;
           return {
             ...t,
             completed: newCompleted,
@@ -176,11 +198,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
 
     try {
-      await taskService.toggleTaskCompletion(taskId);
+      await taskService.toggleTaskCompletion(taskId, newCompleted);
       const newStreak = await taskService.getUserStreak();
       setStreak(newStreak);
+      showToast(newCompleted ? '¡Tarea completada! 🎉' : 'Tarea reabierta (marcada como pendiente)');
     } catch (err) {
       console.error('Error toggling task:', err);
+      showToast('Error al actualizar tarea en el servidor');
     }
   };
 
@@ -228,6 +252,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setProjects(prev => prev.filter(p => p.id !== projectId));
     await projectService.deleteProject(projectId);
     showToast('Proyecto eliminado');
+  };
+
+  const createCategory = async (nombre: string, color?: string, icono?: string): Promise<Category> => {
+    const created = await catalogService.createCategory(nombre, color, icono);
+    setCategories(prev => [...prev, created]);
+    showToast(`Categoría "${nombre}" guardada en la base de datos`);
+    return created;
+  };
+
+  const deleteCategory = async (id: number | string): Promise<void> => {
+    setCategories(prev => prev.filter(c => String(c.categoria_id) !== String(id)));
+    await catalogService.deleteCategory(id);
+    showToast('Categoría eliminada');
   };
 
   const createTag = async (nombre: string, color?: string): Promise<Tag> => {
@@ -280,6 +317,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         createProject,
         updateProject,
         deleteProject,
+        createCategory,
+        deleteCategory,
         createTag,
         deleteTag,
         toastMessage,

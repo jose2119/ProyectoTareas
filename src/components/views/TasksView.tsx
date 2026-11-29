@@ -283,11 +283,11 @@ export const TasksView: React.FC = () => {
                 <div className="p-4 sm:p-5 flex items-start gap-3.5">
                   {/* Checkbox para alternar estado */}
                   <button
-                    onClick={() => toggleTaskCompletion(task.id)}
+                    onClick={() => toggleTaskCompletion(task.id, !task.completed)}
                     className={`mt-1 w-5 h-5 rounded-lg flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
                       task.completed ? 'bg-emerald-600 text-white' : 'border-2 border-indigo-200 hover:border-indigo-600 bg-white'
                     }`}
-                    title={task.completed ? 'Marcar como pendiente' : 'Marcar como completada'}
+                    title={task.completed ? 'Cancelar completado (volver a pendiente)' : 'Marcar como completada'}
                   >
                     {task.completed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                   </button>

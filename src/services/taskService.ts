@@ -165,13 +165,23 @@ export const taskService = {
    * POST /api/tareas
    */
   async createTask(taskData: Omit<Task, 'id'>): Promise<Task> {
+    const validProjectId =
+      taskData.projectId && !isNaN(Number(taskData.projectId)) && Number(taskData.projectId) > 0
+        ? Number(taskData.projectId)
+        : null;
+
+    const validCategoriaId =
+      taskData.categoria_id && !isNaN(Number(taskData.categoria_id)) && Number(taskData.categoria_id) > 0
+        ? Number(taskData.categoria_id)
+        : null;
+
     // Normalizar payload para el schema del backend
     const payload = {
       titulo: taskData.title,
       descripcion: taskData.description || null,
       prioridad: taskData.priority || 'Media',
-      proyecto_id: taskData.projectId ? Number(taskData.projectId) : null,
-      categoria_id: taskData.categoria_id ?? null,
+      proyecto_id: validProjectId,
+      categoria_id: validCategoriaId,
       fecha_vencimiento: normalizeDateForBackend(taskData.dueDate),
       hora_vencimiento: normalizeTimeForBackend(taskData.dueTime),
       es_reunion: !!taskData.isVideoCall,
@@ -219,12 +229,22 @@ export const taskService = {
    * PUT /api/tareas/:id
    */
   async updateTask(taskId: string, taskData: Partial<Task>): Promise<Task> {
+    const validProjectId =
+      taskData.projectId !== undefined
+        ? (taskData.projectId && !isNaN(Number(taskData.projectId)) && Number(taskData.projectId) > 0 ? Number(taskData.projectId) : null)
+        : undefined;
+
+    const validCategoriaId =
+      taskData.categoria_id !== undefined
+        ? (taskData.categoria_id && !isNaN(Number(taskData.categoria_id)) && Number(taskData.categoria_id) > 0 ? Number(taskData.categoria_id) : null)
+        : undefined;
+
     const payload = {
       titulo: taskData.title,
       descripcion: taskData.description,
       prioridad: taskData.priority,
-      proyecto_id: taskData.projectId ? Number(taskData.projectId) : undefined,
-      categoria_id: taskData.categoria_id,
+      proyecto_id: validProjectId,
+      categoria_id: validCategoriaId,
       fecha_vencimiento: taskData.dueDate ? normalizeDateForBackend(taskData.dueDate) : undefined,
       hora_vencimiento: taskData.dueTime ? normalizeTimeForBackend(taskData.dueTime) : undefined,
       es_reunion: taskData.isVideoCall,
@@ -232,14 +252,16 @@ export const taskService = {
       recordatorio_minutos: taskData.reminderMinutes,
     };
 
+    const current = getLocalTasks();
+    const target = current.find(t => t.id === taskId);
+    const backendId = target?.tarea_id || (!isNaN(Number(taskId)) ? Number(taskId) : taskId);
+
     try {
-      const response = await apiClient.put<any>(ENDPOINTS.TAREAS.BY_ID(taskId), payload);
+      const response = await apiClient.put<any>(ENDPOINTS.TAREAS.BY_ID(backendId), payload);
       const updated = mapBackendTareaToTask(response.data);
-      const current = getLocalTasks();
       saveLocalTasks(current.map(t => (t.id === taskId ? { ...t, ...updated } : t)));
       return updated;
     } catch {
-      const current = getLocalTasks();
       const updated = current.map(t => (t.id === taskId ? { ...t, ...taskData } : t));
       saveLocalTasks(updated);
       return updated.find(t => t.id === taskId)!;
@@ -327,34 +349,42 @@ export const taskService = {
    * Alterna el estado de una tarea (Completar / Revertir).
    * Llama a PATCH /api/tareas/:id/completar o PATCH /api/tareas/:id/estado
    */
-  async toggleTaskCompletion(taskId: string): Promise<Task> {
+  /**
+   * Alterna el estado de completada de una tarea.
+   * Si targetCompleted === false (o si la tarea ya estaba completada), llama a PATCH /api/tareas/:id/estado
+   * con { estado: 'Pendiente' } para cancelar el completado y reabrirla.
+   * Si targetCompleted === true (o si la tarea estaba pendiente), llama a PATCH /api/tareas/:id/completar.
+   */
+  async toggleTaskCompletion(taskId: string, targetCompleted?: boolean): Promise<Task> {
     const current = getLocalTasks();
     const target = current.find(t => t.id === taskId);
-    const newCompleted = target ? !target.completed : true;
+    const newCompleted = targetCompleted !== undefined ? targetCompleted : (target ? !target.completed : true);
+    const backendId = target?.tarea_id || (!isNaN(Number(taskId)) ? Number(taskId) : taskId);
 
     try {
       if (newCompleted) {
         // Marcar completada
-        const response = await apiClient.patch<any>(ENDPOINTS.TAREAS.COMPLETAR(taskId));
+        const response = await apiClient.patch<any>(ENDPOINTS.TAREAS.COMPLETAR(backendId));
         const updated = mapBackendTareaToTask(response.data);
         saveLocalTasks(current.map(t => (t.id === taskId ? updated : t)));
         return updated;
       } else {
-        // Revertir a Pendiente
-        const response = await apiClient.patch<any>(ENDPOINTS.TAREAS.ESTADO(taskId), {
+        // Revertir a Pendiente (Cancelar que complete la tarea)
+        const response = await apiClient.patch<any>(ENDPOINTS.TAREAS.ESTADO(backendId), {
           estado: 'Pendiente',
         });
         const updated = mapBackendTareaToTask(response.data);
         saveLocalTasks(current.map(t => (t.id === taskId ? updated : t)));
         return updated;
       }
-    } catch {
+    } catch (err: any) {
+      console.warn('Error en toggleTaskCompletion:', err?.response?.data || err?.message);
       // Fallback local
       const updatedTask: Task = target
         ? {
             ...target,
-            completed: !target.completed,
-            completedAt: !target.completed
+            completed: newCompleted,
+            completedAt: newCompleted
               ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
               : undefined,
           }
@@ -365,7 +395,7 @@ export const taskService = {
             priority: 'Media',
             dueDate: 'Hoy',
             dueTime: '12:00',
-            completed: true,
+            completed: newCompleted,
             subtasks: [],
           };
 
@@ -457,10 +487,12 @@ export const taskService = {
    */
   async deleteTask(taskId: string): Promise<void> {
     const current = getLocalTasks();
+    const target = current.find(t => t.id === taskId);
+    const backendId = target?.tarea_id || (!isNaN(Number(taskId)) ? Number(taskId) : taskId);
     saveLocalTasks(current.filter(t => t.id !== taskId));
 
     try {
-      await apiClient.delete(ENDPOINTS.TAREAS.BY_ID(taskId));
+      await apiClient.delete(ENDPOINTS.TAREAS.BY_ID(backendId));
     } catch {
       // Fallback
     }
