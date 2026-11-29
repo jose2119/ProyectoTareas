@@ -1,7 +1,7 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 
-// URL base configurada desde variable de entorno o fallback a localhost:5000/api
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+// URL base configurada desde variable de entorno o fallback al backend en Render
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://backend-tareas-fvnx.onrender.com/api';
 
 /**
  * Cliente Axios centralizado para conectar con el backend.
