@@ -57,8 +57,7 @@ const getLocalProjects = (): Project[] => {
       console.error('Error parsing local projects', e);
     }
   }
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initialProjects));
-  return initialProjects;
+  return [];
 };
 
 const saveLocalProjects = (projects: Project[]): void => {

@@ -82,8 +82,7 @@ const getLocalTasks = (): Task[] => {
       console.error('Error parsing local tasks', e);
     }
   }
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initialTasks));
-  return initialTasks;
+  return [];
 };
 
 const saveLocalTasks = (tasks: Task[]): void => {
