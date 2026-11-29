@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LogIn, UserPlus, Mail, Lock, User as UserIcon, AlertCircle, ArrowRight, X, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import apiClient from '../../api/client';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const { login, register, showToast, isAuthenticated, setIsAuthModalOpen } = useApp();
   const [isLoginTab, setIsLoginTab] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [isWakingUp, setIsWakingUp] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Campos de formulario
@@ -19,12 +21,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [nombreCompleto, setNombreCompleto] = useState('');
   const [nombreUsuario, setNombreUsuario] = useState('');
 
+  // Precalentar (despertar) el servidor de Render apenas se abre el modal
+  useEffect(() => {
+    if (!isOpen) return;
+    apiClient.get('/auth/me').catch(() => {
+      // Se ignora el 401 esperado; el objetivo es despertar el contenedor en Render
+    });
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setLoading(true);
+    setIsWakingUp(false);
+
+    const wakeTimer = setTimeout(() => {
+      setIsWakingUp(true);
+    }, 4000);
 
     try {
       if (isLoginTab) {
@@ -42,10 +57,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       if (onClose) onClose();
     } catch (err: any) {
       console.error('Error de autenticación:', err);
-      const msg = err.response?.data?.error || 'Error al conectar con Render. Si es el primer acceso, Render puede tardar ~30s en despertar.';
+      const serverError = err.response?.data?.error || err.response?.data?.message;
+      let msg = serverError;
+      if (!msg) {
+        if (err.code === 'ECONNABORTED') {
+          msg = 'El servidor en Render tardó demasiado en responder (cold start). Por favor, intenta nuevamente ahora que está despertando.';
+        } else {
+          msg = 'No se pudo conectar con el servidor en Render. Verifica tu conexión o intenta nuevamente en unos segundos.';
+        }
+      }
       setErrorMessage(msg);
     } finally {
+      clearTimeout(wakeTimer);
       setLoading(false);
+      setIsWakingUp(false);
     }
   };
 
@@ -199,7 +224,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
             {loading ? (
               <span className="flex items-center gap-2">
                 <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                <span>Conectando con Render...</span>
+                <span>
+                  {isWakingUp
+                    ? 'Despertando servidor en Render (~30s)...'
+                    : 'Conectando con Render...'}
+                </span>
               </span>
             ) : (
               <>

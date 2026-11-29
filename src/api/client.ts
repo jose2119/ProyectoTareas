@@ -9,7 +9,7 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api
  */
 export const apiClient: AxiosInstance = axios.create({
   baseURL: BASE_URL,
-  timeout: 10000,
+  timeout: 65000, // 65s para tolerar el cold start (~30-50s) del plan gratuito de Render
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
