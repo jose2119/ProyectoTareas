@@ -35,20 +35,5 @@ export const userService = {
     }
     return updated;
   },
-
-  /**
-   * Cambia la contraseña del usuario.
-   * PATCH /api/usuarios/:id/password
-   */
-  async changePassword(
-    id: number | string,
-    passwords: { password_actual: string; password_nueva: string }
-  ): Promise<{ mensaje: string }> {
-    const response = await apiClient.patch<{ mensaje: string }>(
-      ENDPOINTS.USUARIOS.PASSWORD(id),
-      passwords
-    );
-    return response.data;
-  },
 };
 

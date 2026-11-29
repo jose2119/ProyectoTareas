@@ -5,6 +5,34 @@ import { initialTasks } from '../data/mockData';
 
 const LOCAL_STORAGE_KEY = 'taskflow_tasks_data';
 
+/** Normaliza fecha a YYYY-MM-DD para PostgreSQL DATE */
+const normalizeDateForBackend = (dueDate?: string): string | null => {
+  if (!dueDate) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return dueDate;
+  if (dueDate.toLowerCase().includes('hoy') || dueDate.includes('Oct')) {
+    return new Date().toLocaleDateString('en-CA');
+  }
+  const parsed = new Date(dueDate);
+  return !isNaN(parsed.getTime()) ? parsed.toLocaleDateString('en-CA') : new Date().toLocaleDateString('en-CA');
+};
+
+/** Normaliza hora a HH:MM (24h) para PostgreSQL TIME */
+const normalizeTimeForBackend = (dueTime?: string): string | null => {
+  if (!dueTime) return null;
+  const match24 = dueTime.match(/^(\d{1,2}):(\d{2})$/);
+  if (match24) return `${match24[1].padStart(2, '0')}:${match24[2]}`;
+  const match12 = dueTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (match12) {
+    let hour = parseInt(match12[1], 10);
+    const min = match12[2];
+    const period = match12[3].toUpperCase();
+    if (period === 'PM' && hour < 12) hour += 12;
+    if (period === 'AM' && hour === 12) hour = 0;
+    return `${String(hour).padStart(2, '0')}:${min}`;
+  }
+  return dueTime.slice(0, 5);
+};
+
 // Helper de mapeo de DTO del backend en Express a modelo Task de React
 export const mapBackendTareaToTask = (raw: any): Task => {
   const isCompleted = raw.estado === 'Completada';
@@ -144,9 +172,9 @@ export const taskService = {
       descripcion: taskData.description || null,
       prioridad: taskData.priority || 'Media',
       proyecto_id: taskData.projectId ? Number(taskData.projectId) : null,
-      categoria_id: taskData.categoria_id || 1,
-      fecha_vencimiento: taskData.dueDate.includes('Oct') ? new Date().toISOString().slice(0, 10) : taskData.dueDate,
-      hora_vencimiento: taskData.dueTime ? taskData.dueTime.slice(0, 5) : '12:00',
+      categoria_id: taskData.categoria_id ?? null,
+      fecha_vencimiento: normalizeDateForBackend(taskData.dueDate),
+      hora_vencimiento: normalizeTimeForBackend(taskData.dueTime),
       es_reunion: !!taskData.isVideoCall,
       recordatorio_activo: !!taskData.reminderActive,
       recordatorio_minutos: taskData.reminderMinutes || 15,
@@ -198,8 +226,8 @@ export const taskService = {
       prioridad: taskData.priority,
       proyecto_id: taskData.projectId ? Number(taskData.projectId) : undefined,
       categoria_id: taskData.categoria_id,
-      fecha_vencimiento: taskData.dueDate,
-      hora_vencimiento: taskData.dueTime,
+      fecha_vencimiento: taskData.dueDate ? normalizeDateForBackend(taskData.dueDate) : undefined,
+      hora_vencimiento: taskData.dueTime ? normalizeTimeForBackend(taskData.dueTime) : undefined,
       es_reunion: taskData.isVideoCall,
       recordatorio_activo: taskData.reminderActive,
       recordatorio_minutos: taskData.reminderMinutes,
@@ -348,22 +376,77 @@ export const taskService = {
   },
 
   /**
-   * Alterna el estado de una subtarea.
-   * PATCH /api/subtareas/:id/toggle
+   * Obtiene el detalle completo de una tarea (subtareas, etiquetas, adjuntos).
+   * GET /api/tareas/:id
    */
-  async toggleSubtaskCompletion(taskId: string, subtaskId: string): Promise<void> {
+  async getTaskById(taskId: string | number): Promise<Task | null> {
+    try {
+      const response = await apiClient.get<any>(ENDPOINTS.TAREAS.BY_ID(taskId));
+      return mapBackendTareaToTask(response.data);
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Lista las subtareas reales de una tarea desde PostgreSQL.
+   * GET /api/subtareas/tarea/:tareaId
+   */
+  async getSubtasksByTask(taskId: string | number): Promise<Subtask[]> {
+    try {
+      const response = await apiClient.get<any[]>(ENDPOINTS.SUBTAREAS.BY_TAREA(taskId));
+      return response.data.map((st: any) => ({
+        id: String(st.subtarea_id),
+        subtarea_id: st.subtarea_id,
+        title: st.titulo,
+        completed: !!st.completada,
+      }));
+    } catch {
+      const local = getLocalTasks().find(t => t.id === String(taskId));
+      return local?.subtasks || [];
+    }
+  },
+
+  /**
+   * Asocia una etiqueta a una tarea.
+   * POST /api/tareas/:id/etiquetas
+   */
+  async addTagToTask(taskId: string | number, etiquetaId: number): Promise<void> {
+    await apiClient.post(ENDPOINTS.TAREAS.ETIQUETAS(taskId), { etiqueta_id: etiquetaId });
+  },
+
+  /**
+   * Quita una etiqueta de una tarea.
+   * DELETE /api/tareas/:id/etiquetas/:etiquetaId
+   */
+  async removeTagFromTask(taskId: string | number, etiquetaId: number): Promise<void> {
+    await apiClient.delete(ENDPOINTS.TAREAS.ETIQUETA_BY_ID(taskId, etiquetaId));
+  },
+
+  /**
+   * Alterna el estado de una subtarea usando PUT /api/subtareas/:id.
+   */
+  async toggleSubtaskCompletion(taskId: string, subtaskId: string, currentCompleted?: boolean): Promise<void> {
     const current = getLocalTasks();
     const taskIndex = current.findIndex(t => t.id === taskId);
+    let nextCompleted = currentCompleted !== undefined ? !currentCompleted : true;
+
     if (taskIndex !== -1) {
+      const targetSt = current[taskIndex].subtasks.find(st => st.id === subtaskId);
+      if (targetSt && currentCompleted === undefined) {
+        nextCompleted = !targetSt.completed;
+      }
       const updatedSubtasks = current[taskIndex].subtasks.map(st =>
-        st.id === subtaskId ? { ...st, completed: !st.completed } : st
+        st.id === subtaskId ? { ...st, completed: nextCompleted } : st
       );
       current[taskIndex] = { ...current[taskIndex], subtasks: updatedSubtasks };
       saveLocalTasks(current);
     }
 
     try {
-      await apiClient.patch(ENDPOINTS.SUBTAREAS.TOGGLE(subtaskId));
+      await apiClient.put(ENDPOINTS.SUBTAREAS.BY_ID(subtaskId), {
+        completada: nextCompleted,
+      });
     } catch {
       // Fallback silencioso
     }

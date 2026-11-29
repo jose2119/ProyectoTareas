@@ -98,20 +98,23 @@ export const metricsService = {
   },
 
   /**
-   * Dispara la exportación de reporte del backend.
-   * GET /api/rendimiento/exportar
+   * Exporta un reporte CSV construido con las métricas reales del backend.
    */
   async exportWeeklyReport(): Promise<Blob> {
-    try {
-      const { desde, hasta } = getCurrentWeekRange();
-      const response = await apiClient.get(ENDPOINTS.RENDIMIENTO.EXPORTAR, {
-        params: { desde, hasta },
-        responseType: 'blob',
-      });
-      return response.data;
-    } catch {
-      const mockContent = 'Reporte Semanal TaskFlow - Tareas y Rendimiento';
-      return new Blob([mockContent], { type: 'text/csv' });
-    }
+    const { desde, hasta } = getCurrentWeekRange();
+    const metrics = await this.getWeeklyMetrics();
+    const lines = [
+      'Reporte Semanal TaskFlow',
+      `Rango,${desde} a ${hasta}`,
+      `Tareas Completadas,${metrics.completedCount}`,
+      `Tasa de Exito (%),${metrics.successRate}`,
+      `Horas de Enfoque,${metrics.focusHours}`,
+      `Pomodoros,${metrics.pomodoros}`,
+      `Puntualidad (%),${metrics.punctualityRate}`,
+      '',
+      'Dia,Completadas',
+      ...metrics.dailyProductivity.map(d => `${d.day},${d.count}`),
+    ];
+    return new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   },
 };

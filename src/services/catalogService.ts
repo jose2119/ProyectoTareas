@@ -31,6 +31,18 @@ export const catalogService = {
   },
 
   /**
+   * Actualiza una categoría existente.
+   * PUT /api/categorias/:id
+   */
+  async updateCategory(
+    id: number | string,
+    data: { nombre?: string; color?: string; icono?: string }
+  ): Promise<Category> {
+    const response = await apiClient.put<Category>(ENDPOINTS.CATEGORIAS.BY_ID(id), data);
+    return response.data;
+  },
+
+  /**
    * Elimina una categoría por ID.
    * DELETE /api/categorias/:id
    */
@@ -63,6 +75,15 @@ export const catalogService = {
    */
   async createTag(nombre: string, color = '#6366f1'): Promise<Tag> {
     const response = await apiClient.post<Tag>(ENDPOINTS.ETIQUETAS.BASE, { nombre, color });
+    return response.data;
+  },
+
+  /**
+   * Actualiza una etiqueta existente.
+   * PUT /api/etiquetas/:id
+   */
+  async updateTag(id: number | string, data: { nombre?: string; color?: string }): Promise<Tag> {
+    const response = await apiClient.put<Tag>(ENDPOINTS.ETIQUETAS.BY_ID(id), data);
     return response.data;
   },
 

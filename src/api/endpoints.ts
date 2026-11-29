@@ -23,13 +23,16 @@ export const ENDPOINTS = {
     BY_ID: (id: string | number) => `/tareas/${id}`,
     COMPLETAR: (id: string | number) => `/tareas/${id}/completar`,
     ESTADO: (id: string | number) => `/tareas/${id}/estado`,
+    ETIQUETAS: (id: string | number) => `/tareas/${id}/etiquetas`,
+    ETIQUETA_BY_ID: (id: string | number, etiquetaId: string | number) =>
+      `/tareas/${id}/etiquetas/${etiquetaId}`,
   },
 
   // Subtareas
   SUBTAREAS: {
     BASE: '/subtareas',
+    BY_TAREA: (tareaId: string | number) => `/subtareas/tarea/${tareaId}`,
     BY_ID: (id: string | number) => `/subtareas/${id}`,
-    TOGGLE: (id: string | number) => `/subtareas/${id}/toggle`,
   },
 
   // Proyectos
@@ -37,6 +40,8 @@ export const ENDPOINTS = {
     BASE: '/proyectos',
     BY_ID: (id: string | number) => `/proyectos/${id}`,
     MIEMBROS: (id: string | number) => `/proyectos/${id}/miembros`,
+    MIEMBRO_BY_ID: (id: string | number, usuarioId: string | number) =>
+      `/proyectos/${id}/miembros/${usuarioId}`,
   },
 
   // Categorías
@@ -65,7 +70,6 @@ export const ENDPOINTS = {
     POR_CATEGORIA: '/rendimiento/por-categoria',
     ENFOQUE: '/rendimiento/enfoque',
     RESUMEN: '/rendimiento/resumen',
-    EXPORTAR: '/rendimiento/exportar',
   },
 
   // Logros
@@ -79,6 +83,6 @@ export const ENDPOINTS = {
   USUARIOS: {
     BASE: '/usuarios',
     BY_ID: (id: string | number) => `/usuarios/${id}`,
-    PASSWORD: (id: string | number) => `/usuarios/${id}/password`,
+    ESTADO: (id: string | number) => `/usuarios/${id}/estado`,
   },
 } as const;

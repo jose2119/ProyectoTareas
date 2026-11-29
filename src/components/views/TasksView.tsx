@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Clock, Video, MoreVertical, Plus, Filter, Search, Calendar, ChevronDown, ChevronUp, Trash2, Edit3, Timer, Sparkles, Tag as TagIcon, Check } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Task, PriorityLevel } from '../../types';
+import { Task, Subtask, PriorityLevel } from '../../types';
 import { taskService } from '../../services/taskService';
 
 export const TasksView: React.FC = () => {
@@ -28,15 +28,22 @@ export const TasksView: React.FC = () => {
 
   // Subtareas expandidas por tarea
   const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(new Set());
+  const [loadedSubtasks, setLoadedSubtasks] = useState<Record<string, Subtask[]>>({});
   const [newSubtaskTexts, setNewSubtaskTexts] = useState<Record<string, string>>({});
 
-  const toggleExpand = (taskId: string) => {
+  const toggleExpand = async (taskId: string) => {
+    const isCurrentlyExpanded = expandedTaskIds.has(taskId);
     setExpandedTaskIds(prev => {
       const next = new Set(prev);
       if (next.has(taskId)) next.delete(taskId);
       else next.add(taskId);
       return next;
     });
+
+    if (!isCurrentlyExpanded) {
+      const fetched = await taskService.getSubtasksByTask(taskId);
+      setLoadedSubtasks(prev => ({ ...prev, [taskId]: fetched }));
+    }
   };
 
   const effectiveSearch = (localSearch || searchQuery).toLowerCase();
@@ -77,8 +84,12 @@ export const TasksView: React.FC = () => {
     if (!text) return;
 
     try {
-      await taskService.addSubtask(taskId, text);
+      const created = await taskService.addSubtask(taskId, text);
       setNewSubtaskTexts(prev => ({ ...prev, [taskId]: '' }));
+      setLoadedSubtasks(prev => ({
+        ...prev,
+        [taskId]: [...(prev[taskId] || []), created],
+      }));
       showToast('Subtarea agregada');
       await refreshData();
     } catch {
@@ -86,9 +97,15 @@ export const TasksView: React.FC = () => {
     }
   };
 
-  const handleToggleSubtask = async (taskId: string, subtaskId: string) => {
+  const handleToggleSubtask = async (taskId: string, subtaskId: string, currentCompleted: boolean) => {
     try {
-      await taskService.toggleSubtaskCompletion(taskId, subtaskId);
+      await taskService.toggleSubtaskCompletion(taskId, subtaskId, currentCompleted);
+      setLoadedSubtasks(prev => ({
+        ...prev,
+        [taskId]: (prev[taskId] || []).map(st =>
+          st.id === subtaskId ? { ...st, completed: !currentCompleted } : st
+        ),
+      }));
       await refreshData();
     } catch {
       showToast('Error al alternar subtarea');
@@ -98,6 +115,10 @@ export const TasksView: React.FC = () => {
   const handleDeleteSubtask = async (taskId: string, subtaskId: string) => {
     try {
       await taskService.deleteSubtask(taskId, subtaskId);
+      setLoadedSubtasks(prev => ({
+        ...prev,
+        [taskId]: (prev[taskId] || []).filter(st => st.id !== subtaskId),
+      }));
       await refreshData();
     } catch {
       showToast('Error al eliminar subtarea');
@@ -364,18 +385,18 @@ export const TasksView: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Acordeón de Subtareas Interactivas (POST, PATCH toggle, DELETE en /api/subtareas) */}
+                    {/* Acordeón de Subtareas Interactivas (GET, POST, PUT, DELETE en /api/subtareas) */}
                 {isExpanded && (
                   <div className="px-5 pb-4 pt-2 border-t border-slate-100 bg-slate-50/60 rounded-b-2xl space-y-3 animate-in fade-in duration-150">
                     <div className="space-y-2">
-                      {task.subtasks.map((st) => (
+                      {(loadedSubtasks[task.id] ?? task.subtasks).map((st) => (
                         <div
                           key={st.id}
                           className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200/70"
                         >
                           <div className="flex items-center gap-2.5 flex-1 min-w-0">
                             <button
-                              onClick={() => handleToggleSubtask(task.id, st.id)}
+                              onClick={() => handleToggleSubtask(task.id, st.id, st.completed)}
                               className={`w-4 h-4 rounded-md flex items-center justify-center cursor-pointer transition-colors ${
                                 st.completed ? 'bg-emerald-600 text-white' : 'border border-slate-300 bg-white'
                               }`}

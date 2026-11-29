@@ -16,8 +16,12 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
       ? (editingTask.description || '')
       : 'Enfocarse en el crecimiento MoM del último trimestre, métricas de retención de cohortes y la proyección del runway.'
   );
-  const [category, setCategory] = useState(editingTask ? editingTask.category : 'Trabajo');
-  const [categoriaId, setCategoriaId] = useState<number>(editingTask?.categoria_id || 1);
+  const [category, setCategory] = useState(
+    editingTask ? editingTask.category : (appCategories[0]?.nombre || 'Trabajo')
+  );
+  const [categoriaId, setCategoriaId] = useState<number | undefined>(
+    editingTask?.categoria_id ?? appCategories[0]?.categoria_id
+  );
   const [priority, setPriority] = useState<PriorityLevel>(editingTask ? editingTask.priority : 'Alta');
   const [date, setDate] = useState(editingTask ? editingTask.dueDate : 'Hoy, 24 Oct');
   const [time, setTime] = useState(editingTask ? editingTask.dueTime : '03:30 PM');
