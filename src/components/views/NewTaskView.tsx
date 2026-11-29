@@ -19,7 +19,7 @@ export const NewTaskView: React.FC<NewTaskViewProps> = ({ onClose }) => {
   const [categoriaId, setCategoriaId] = useState<number | undefined>(
     editingTask?.categoria_id ?? appCategories[0]?.categoria_id
   );
-  const [projectId, setProjectId] = useState<string>(editingTask?.projectId || '');
+  const [projectId, setProjectId] = useState<string>(editingTask?.projectId ? String(editingTask.projectId) : '');
   const [priority, setPriority] = useState<PriorityLevel>(editingTask ? editingTask.priority : 'Media');
   const [date, setDate] = useState(
     editingTask?.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(editingTask.dueDate) ? editingTask.dueDate : todayISO
