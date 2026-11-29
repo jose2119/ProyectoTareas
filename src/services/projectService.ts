@@ -76,8 +76,9 @@ export const projectService = {
     try {
       const response = await apiClient.get<any[]>(ENDPOINTS.PROYECTOS.BASE);
       const mapped = response.data.map(mapBackendProyectoToProject);
-      saveLocalProjects(mapped);
-      return mapped;
+      const uniqueProjects = Array.from(new Map(mapped.map(p => [p.id, p])).values());
+      saveLocalProjects(uniqueProjects);
+      return uniqueProjects;
     } catch {
       return getLocalProjects();
     }

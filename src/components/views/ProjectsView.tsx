@@ -104,34 +104,40 @@ export const ProjectsView: React.FC = () => {
     setIsModalOpen(true);
   };
 
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || isSaving) return;
 
-    if (editingProjectId) {
-      await updateProject(editingProjectId, {
-        title: title.trim(),
-        description: description.trim(),
-        color,
-        icon,
-      });
-    } else {
-      await createProject({
-        title: title.trim(),
-        description: description.trim(),
-        badgeText: 'EN CURSO',
-        badgeVariant: 'progress',
-        activeTasksCount: 0,
-        progressPercentage: 0,
-        color,
-        icon,
-        isIndividual: true,
-        footerNote: 'Proyecto recién creado',
-        footerStatus: 'single',
-      });
+    setIsSaving(true);
+    try {
+      if (editingProjectId) {
+        await updateProject(editingProjectId, {
+          title: title.trim(),
+          description: description.trim(),
+          color,
+          icon,
+        });
+      } else {
+        await createProject({
+          title: title.trim(),
+          description: description.trim(),
+          badgeText: 'EN CURSO',
+          badgeVariant: 'progress',
+          activeTasksCount: 0,
+          progressPercentage: 0,
+          color,
+          icon,
+          isIndividual: true,
+          footerNote: 'Proyecto recién creado',
+          footerStatus: 'single',
+        });
+      }
+      setIsModalOpen(false);
+    } finally {
+      setIsSaving(false);
     }
-
-    setIsModalOpen(false);
   };
 
   const handleDelete = async (projectId: string) => {
@@ -447,9 +453,10 @@ export const ProjectsView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shadow-md shadow-indigo-300 cursor-pointer"
+                  disabled={isSaving}
+                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shadow-md shadow-indigo-300 cursor-pointer disabled:bg-indigo-400 disabled:cursor-not-allowed"
                 >
-                  {editingProjectId ? 'Guardar Cambios' : 'Crear Proyecto'}
+                  {isSaving ? 'Guardando...' : editingProjectId ? 'Guardar Cambios' : 'Crear Proyecto'}
                 </button>
               </div>
             </form>
