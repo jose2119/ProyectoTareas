@@ -21,12 +21,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [nombreCompleto, setNombreCompleto] = useState('');
   const [nombreUsuario, setNombreUsuario] = useState('');
 
-  // Precalentar (despertar) el servidor de Render apenas se abre el modal
+  // Precalentar (despertar) el servidor de Render sin generar 401 en /auth/me
   useEffect(() => {
     if (!isOpen) return;
-    apiClient.get('/auth/me').catch(() => {
-      // Se ignora el 401 esperado; el objetivo es despertar el contenedor en Render
-    });
+    const baseUrl = apiClient.defaults.baseURL || '';
+    const rootUrl = baseUrl.replace(/\/api\/?$/, '');
+    if (rootUrl) {
+      fetch(`${rootUrl}/api-docs/`, { mode: 'no-cors' }).catch(() => {});
+    }
   }, [isOpen]);
 
   if (!isOpen) return null;

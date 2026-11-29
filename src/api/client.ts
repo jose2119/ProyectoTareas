@@ -33,6 +33,16 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     if (error.response) {
+      // Si el token expiró o es inválido en rutas protegidas, limpiar sesión local
+      const reqUrl = error.config?.url || '';
+      if (
+        error.response.status === 401 &&
+        !reqUrl.includes('/auth/login') &&
+        !reqUrl.includes('/auth/register')
+      ) {
+        localStorage.removeItem('taskflow_token');
+        localStorage.removeItem('taskflow_user');
+      }
       // El backend respondió con un código de error fuera del rango 2xx
       console.warn(`[API Error ${error.response.status}]:`, error.response.data);
     } else if (error.request) {

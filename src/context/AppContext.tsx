@@ -84,10 +84,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const loadAllData = async () => {
     try {
       setLoading(true);
-      if (authService.isAuthenticated()) {
-        const currentUser = await authService.getMe();
-        if (currentUser) setUser(currentUser);
+      if (!authService.isAuthenticated()) {
+        setTasks(initialTasks);
+        setProjects(initialProjects);
+        setMetrics(initialMetrics);
+        return;
       }
+
+      const currentUser = await authService.getMe();
+      if (currentUser) setUser(currentUser);
 
       const [loadedTasks, loadedProjects, loadedMetrics, loadedCats, loadedTags, userStreak] = await Promise.all([
         taskService.getTasks(),
